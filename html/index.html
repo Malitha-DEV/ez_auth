@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EZ Auth — 3D Portal</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <div id="app" class="hidden">
+        <!-- 3D Ambient Particle & Grid Canvas -->
+        <canvas id="bg-canvas"></canvas>
+        <div class="vignette"></div>
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+
+        <!-- 3D Stage -->
+        <div class="stage" id="stage">
+            <div class="card-wrapper" id="card-wrapper">
+                <div class="card-glare" id="card-glare"></div>
+
+                <!-- Floating 3D Header -->
+                <div class="brand-header depth-40">
+                    <div class="emblem-ring">
+                        <div class="emblem-core">
+                            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                <path d="m9 12 2 2 4-4"/>
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="brand-text">
+                        <h1 id="server-name">QBOX ROLEPLAY</h1>
+                        <p id="server-subtitle">IDENTITY &amp; SECURITY PORTAL</p>
+                    </div>
+                </div>
+
+                <!-- Security Binding Status Badges -->
+                <div class="status-row depth-30" id="status-row">
+                    <span class="pill" id="pill-discord"><span class="dot"></span>Discord</span>
+                    <span class="pill" id="pill-cfx"><span class="dot"></span>Cfx.re</span>
+                    <span class="pill pill-pc"><span class="dot ok"></span>1 PC Lock</span>
+                    <span class="pill pill-bypass hidden" id="pill-bypass"><span class="dot purple"></span>Bypass</span>
+                </div>
+
+                <!-- Banner / Toast inside card -->
+                <div class="alert hidden depth-30" id="alert-box"></div>
+
+                <!-- VIEW: CREATE ACCOUNT (First-time join) -->
+                <form id="view-register" class="view depth-25 hidden" autocomplete="off">
+                    <div class="view-head">
+                        <h2>Create Account</h2>
+                        <p>First time here — register with your Gmail to verify.</p>
+                    </div>
+
+                    <div class="field">
+                        <label>Username</label>
+                        <div class="input-wrap">
+                            <svg class="i-left" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <input type="text" id="reg-username" placeholder="Enter username" maxlength="24" required />
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>Gmail Address</label>
+                        <div class="input-wrap">
+                            <svg class="i-left" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                            <input type="email" id="reg-email" placeholder="you@gmail.com" maxlength="120" required />
+                        </div>
+                    </div>
+
+                    <div class="field-row">
+                        <div class="field">
+                            <label>Password</label>
+                            <div class="input-wrap">
+                                <svg class="i-left" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                <input type="password" id="reg-password" placeholder="Min 6 chars" maxlength="72" required />
+                                <button type="button" class="toggle-pw" data-target="reg-password">👁</button>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label>Confirm</label>
+                            <div class="input-wrap">
+                                <svg class="i-left" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                <input type="password" id="reg-confirm" placeholder="Repeat" maxlength="72" required />
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-3d depth-35" id="btn-register">
+                        <span class="btn-label">Create Account &amp; Send Code</span>
+                        <span class="spinner hidden"></span>
+                    </button>
+
+                    <div class="switch-row">
+                        Already have an account? <button type="button" class="link-btn" id="to-login-from-reg">Sign In</button>
+                    </div>
+                </form>
+
+                <!-- VIEW: VERIFY GMAIL (6-digit 3D OTP cubes) -->
+                <form id="view-verify" class="view depth-25 hidden" autocomplete="off">
+                    <div class="view-head">
+                        <h2>Verify Your Gmail</h2>
+                        <p>Enter the 6-digit code sent to <strong id="verify-email-mask">***@gmail.com</strong></p>
+                    </div>
+
+                    <div class="otp-grid" id="otp-grid">
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
+                    </div>
+
+                    <button type="submit" class="btn-3d depth-35" id="btn-verify">
+                        <span class="btn-label">Verify Gmail &amp; Enter City</span>
+                        <span class="spinner hidden"></span>
+                    </button>
+
+                    <div class="otp-actions">
+                        <button type="button" class="link-btn" id="btn-resend">Resend Code</button>
+                        <span class="sep">•</span>
+                        <button type="button" class="link-btn" id="btn-toggle-change-email">Change Gmail</button>
+                    </div>
+
+                    <div id="change-email-box" class="change-email hidden">
+                        <div class="input-wrap">
+                            <input type="email" id="new-email-input" placeholder="newemail@gmail.com" />
+                        </div>
+                        <button type="button" class="btn-secondary" id="btn-save-email">Update &amp; Send Code</button>
+                    </div>
+                </form>
+
+                <!-- VIEW: LOGIN (Returning player) -->
+                <form id="view-login" class="view depth-25 hidden" autocomplete="off">
+                    <div class="view-head">
+                        <h2>Welcome Back</h2>
+                        <p>Sign in with your username and password to continue.</p>
+                    </div>
+
+                    <div class="field">
+                        <label>Username</label>
+                        <div class="input-wrap">
+                            <svg class="i-left" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <input type="text" id="login-username" placeholder="Your username" maxlength="24" required />
+                        </div>
+                    </div>
+
+                    <div class="field">
+                        <label>Password</label>
+                        <div class="input-wrap">
+                            <svg class="i-left" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                            <input type="password" id="login-password" placeholder="Your password" maxlength="72" required />
+                            <button type="button" class="toggle-pw" data-target="login-password">👁</button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-3d depth-35" id="btn-login">
+                        <span class="btn-label">Sign In to Multicharacter</span>
+                        <span class="spinner hidden"></span>
+                    </button>
+
+                    <div class="switch-row">
+                        <button type="button" class="link-btn" id="to-forgot">Forgot Password?</button>
+                        <span class="sep">•</span>
+                        <button type="button" class="link-btn" id="to-reg-from-login">Create Account</button>
+                    </div>
+                </form>
+
+                <!-- VIEW: FORGOT PASSWORD -->
+                <form id="view-forgot" class="view depth-25 hidden" autocomplete="off">
+                    <div class="view-head">
+                        <h2>Reset Password</h2>
+                        <p>Receive a reset code on your verified Gmail.</p>
+                    </div>
+
+                    <div class="field">
+                        <label>Registered Gmail</label>
+                        <div class="input-wrap">
+                            <svg class="i-left" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                            <input type="email" id="reset-email" placeholder="you@gmail.com" required />
+                        </div>
+                    </div>
+
+                    <div id="reset-step-2" class="hidden">
+                        <div class="field">
+                            <label>6-Digit Reset Code</label>
+                            <div class="input-wrap">
+                                <input type="text" id="reset-code" placeholder="123456" maxlength="6" />
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label>New Password</label>
+                            <div class="input-wrap">
+                                <input type="password" id="reset-new-pw" placeholder="Min 6 characters" maxlength="72" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-3d depth-35" id="btn-reset">
+                        <span class="btn-label" id="btn-reset-label">Send Reset Code</span>
+                        <span class="spinner hidden"></span>
+                    </button>
+
+                    <div class="switch-row">
+                        <button type="button" class="link-btn" id="to-login-from-forgot">Back to Login</button>
+                    </div>
+                </form>
+
+                <div class="card-footer depth-20">
+                    Protected by hardware, Discord, Rockstar &amp; Cfx.re anti-multiaccount security
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
