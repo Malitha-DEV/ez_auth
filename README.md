@@ -15,7 +15,7 @@ A modern, standalone **3D UI account & anti-multiaccount system** for FiveM. Fir
   - Mouse-reactive 3D tilt card with Z-depth layered elements and dynamic specular glare.
   - Lightweight 3D ambient particle canvas blended over a live, softly blurred, slow-orbiting GTA 5 skyline camera.
   - Smooth 3D flip transitions between **Create Account**, **Verify Gmail**, **Login**, and **Forgot Password**.
-  - Interactive 6-digit 3D OTP cube inputs with auto-advance, backspace navigation, and paste support.
+  - Interactive 6-digit 3D OTP cube inputs with responsive grid sizing, auto-advance, arrow-key navigation, auto-select on focus, backspace clearing, and paste support.
   - Zero external CDN dependencies.
 
 - **📧 First-Time Registration + Real Gmail OTP**
@@ -24,9 +24,10 @@ A modern, standalone **3D UI account & anti-multiaccount system** for FiveM. Fir
   - Optional **Forgot Password** reset flow via Gmail OTP.
   - Local dev fallback (`Config.DevConsoleOtpFallback = true`) prints OTP codes to the server console when testing before SMTP is configured.
 
-- **🔑 Returning Player Login**
+- **🔑 Returning Player Login & Cooldown Protection**
   - Passwords hashed with Node.js `crypto.scryptSync` + per-user random salt and verified with `crypto.timingSafeEqual`.
-  - Built-in rate limiting / brute-force lockout protection.
+  - **5-attempt / 30-minute cooldown** for both **Login** and **Password Reset**, keyed by persistent player identifiers (`discord` / `license2` / `license` / `fivem`) so reconnecting cannot bypass it — locked-out players are kicked, blocked in `playerConnecting`, and logged (`login_lockout` / `reset_lockout`).
+  - Clear in-UI validation messages for invalid `@gmail.com` addresses, unregistered reset emails, and duplicate accounts (including bypassed Discord IDs).
 
 - **🛡️ Strict 1-to-1 Binding + Auto-Block & Kick**
   - Binds each account to:
@@ -127,6 +128,17 @@ Config.AutoOpenOnSessionStart = true
 - **ESX** (`xPlayer.getGroup()`)
 
 ---
+
+## ⚙️ Rate Limit & Cooldown Config
+
+Set in `config.lua`:
+
+```lua
+Config.MaxLoginAttempts = 5
+Config.LoginLockoutSeconds = 1800 -- 30 minutes
+Config.MaxResetAttempts = 5
+Config.ResetLockoutSeconds = 1800 -- 30 minutes
+```
 
 ## ⚙️ Optional Server-Side Guard Export
 
