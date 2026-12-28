@@ -47,7 +47,7 @@
                 <div class="alert hidden depth-30" id="alert-box"></div>
 
                 <!-- VIEW: CREATE ACCOUNT (First-time join) -->
-                <form id="view-register" class="view depth-25 hidden" autocomplete="off">
+                <form id="view-register" class="view depth-25 hidden" autocomplete="off" novalidate>
                     <div class="view-head">
                         <h2>Create Account</h2>
                         <p>First time here — register with your Gmail to verify.</p>
@@ -98,19 +98,19 @@
                 </form>
 
                 <!-- VIEW: VERIFY GMAIL (6-digit 3D OTP cubes) -->
-                <form id="view-verify" class="view depth-25 hidden" autocomplete="off">
+                <form id="view-verify" class="view depth-25 hidden" autocomplete="off" novalidate>
                     <div class="view-head">
                         <h2>Verify Your Gmail</h2>
                         <p>Enter the 6-digit code sent to <strong id="verify-email-mask">***@gmail.com</strong></p>
                     </div>
 
                     <div class="otp-grid" id="otp-grid">
-                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
-                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
-                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
-                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
-                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
-                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" placeholder=" " aria-label="Digit 1" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" placeholder=" " aria-label="Digit 2" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" placeholder=" " aria-label="Digit 3" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" placeholder=" " aria-label="Digit 4" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" placeholder=" " aria-label="Digit 5" />
+                        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" placeholder=" " aria-label="Digit 6" />
                     </div>
 
                     <button type="submit" class="btn-3d depth-35" id="btn-verify">
@@ -133,7 +133,7 @@
                 </form>
 
                 <!-- VIEW: LOGIN (Returning player) -->
-                <form id="view-login" class="view depth-25 hidden" autocomplete="off">
+                <form id="view-login" class="view depth-25 hidden" autocomplete="off" novalidate>
                     <div class="view-head">
                         <h2>Welcome Back</h2>
                         <p>Sign in with your username and password to continue.</p>
@@ -169,7 +169,7 @@
                 </form>
 
                 <!-- VIEW: FORGOT PASSWORD -->
-                <form id="view-forgot" class="view depth-25 hidden" autocomplete="off">
+                <form id="view-forgot" class="view depth-25 hidden" autocomplete="off" novalidate>
                     <div class="view-head">
                         <h2>Reset Password</h2>
                         <p>Receive a reset code on your verified Gmail.</p>

@@ -486,6 +486,27 @@ AddEventHandler('playerConnecting', function(name, _, deferrals)
 
     local matches = findAccountsMatchingAny(ids)
 
+    -- Block reconnecting while on a login/reset cooldown
+    if not isBypassed then
+        local lockKey = (ids.discord and ('discord:' .. ids.discord))
+            or (ids.license2 and ('license2:' .. ids.license2))
+            or (ids.license and ('license:' .. ids.license))
+            or (ids.fivem and ('fivem:' .. ids.fivem))
+        if lockKey then
+            local entry = loginAttempts[lockKey]
+            local now = os.time()
+            if entry and entry.lockedUntil and entry.lockedUntil > now then
+                local waitSec = entry.lockedUntil - now
+                local mins = math.floor(waitSec / 60)
+                local secs = waitSec % 60
+                local waitStr = (mins > 0 and secs > 0) and ('%d min %d sec'):format(mins, secs)
+                    or (mins > 0 and ('%d min'):format(mins) or ('%d sec'):format(secs))
+                deferrals.done(('⏳ TOO MANY FAILED ATTEMPTS\nYou are on a cooldown for %s. Please try again later.'):format(waitStr))
+                return
+            end
+        end
+    end
+
     if #matches == 0 then
         -- Brand new player, allow them to connect to Create Account screen
         deferrals.done()
@@ -540,7 +561,29 @@ local function findPrimaryAccountForPlayer(src, ids)
     return acc
 end
 
--- Rate-limit helpers
+-- Rate-limit helpers (keyed by persistent player identity so reconnecting cannot bypass cooldown)
+local function getRateLimitKey(src, ids)
+    if ids then
+        if ids.discord then return 'discord:' .. ids.discord end
+        if ids.license2 then return 'license2:' .. ids.license2 end
+        if ids.license then return 'license:' .. ids.license end
+        if ids.fivem then return 'fivem:' .. ids.fivem end
+    end
+    return 'src:' .. tostring(src)
+end
+
+local function formatCooldown(seconds)
+    seconds = math.max(1, math.floor(tonumber(seconds) or 0))
+    local mins = math.floor(seconds / 60)
+    local secs = seconds % 60
+    if mins > 0 and secs > 0 then
+        return ('%d min %d sec'):format(mins, secs)
+    elseif mins > 0 then
+        return ('%d min'):format(mins)
+    end
+    return ('%d sec'):format(secs)
+end
+
 local function checkRateLimit(key)
     local entry = loginAttempts[key]
     if not entry then return true, 0 end
@@ -548,24 +591,29 @@ local function checkRateLimit(key)
     if entry.lockedUntil and entry.lockedUntil > now then
         return false, entry.lockedUntil - now
     end
+    if entry.lockedUntil and entry.lockedUntil > 0 and entry.lockedUntil <= now then
+        loginAttempts[key] = nil
+    end
     return true, 0
 end
 
-local function recordFailedLogin(key)
+local function recordFailedAttempt(key, maxAttempts, lockoutSeconds)
     local now = os.time()
+    maxAttempts = maxAttempts or Config.MaxLoginAttempts or 5
+    lockoutSeconds = lockoutSeconds or Config.LoginLockoutSeconds or 1800
     local entry = loginAttempts[key] or { count = 0, lockedUntil = 0 }
     if entry.lockedUntil and entry.lockedUntil > 0 and entry.lockedUntil <= now then
         entry.count = 0
         entry.lockedUntil = 0
     end
     entry.count = entry.count + 1
-    if entry.count >= Config.MaxLoginAttempts then
-        entry.lockedUntil = now + Config.LoginLockoutSeconds
+    if entry.count >= maxAttempts then
+        entry.lockedUntil = now + lockoutSeconds
         loginAttempts[key] = entry
-        return Config.LoginLockoutSeconds
+        return lockoutSeconds, 0
     end
     loginAttempts[key] = entry
-    return 0
+    return 0, math.max(0, maxAttempts - entry.count)
 end
 
 local function clearFailedLogins(key)
@@ -676,23 +724,27 @@ lib.callback.register('ez_auth:server:register', function(src, data)
         return { ok = false, err = 'That Gmail address is already registered.' }
     end
 
-    if not isBypassed then
-        local conflicts = findAccountsMatchingAny(ids)
-        if #conflicts > 0 then
-            return { ok = false, err = 'An account is already registered on this PC, Discord, Rockstar, or Cfx.re account.' }
-        end
+    local conflicts = findAccountsMatchingAny(ids)
+    if #conflicts > 0 then
+        local existingName = conflicts[1] and conflicts[1].username
+        local msg = existingName
+            and ('An account (%s) is already registered on this PC, Discord, Rockstar, or Cfx.re account. Please sign in instead.'):format(existingName)
+            or 'An account is already registered on this PC, Discord, Rockstar, or Cfx.re account. Please sign in instead.'
+        return { ok = false, err = msg }
     end
 
     local pwHash = hashPassword(password)
     local hwJson = json.encode(ids.tokens)
 
-    local accountId = MySQL.insert.await(
-        'INSERT INTO ez_accounts (username, email, password_hash, license2, license, fivem_id, discord_id, hw_tokens, email_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
-        { username, email, pwHash, ids.license2, ids.license, ids.fivem, ids.discord, hwJson }
-    )
+    local okInsert, accountId = pcall(function()
+        return MySQL.insert.await(
+            'INSERT INTO ez_accounts (username, email, password_hash, license2, license, fivem_id, discord_id, hw_tokens, email_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+            { username, email, pwHash, ids.license2, ids.license, ids.fivem, ids.discord, hwJson }
+        )
+    end)
 
-    if not accountId then
-        return { ok = false, err = 'Could not create account. It may already exist.' }
+    if not okInsert or not accountId then
+        return { ok = false, err = 'An account is already registered on this PC, Discord, Rockstar, or Cfx.re account. Please sign in instead.' }
     end
 
     EzAuth_LogEvent(accountId, username, 'register', ids, 'New account created: ' .. maskEmail(email))
@@ -831,17 +883,24 @@ lib.callback.register('ez_auth:server:login', function(src, data)
     end
 
     local ids = extractIdentifiers(src)
-    local limitKey = ('%s:%s'):format(tostring(src), username:lower())
+    local limitKey = getRateLimitKey(src, ids)
     local allowed, waitSec = checkRateLimit(limitKey)
     if not allowed then
-        return { ok = false, err = ('Too many failed attempts. Try again in %d seconds.'):format(waitSec) }
+        local waitStr = formatCooldown(waitSec)
+        DropPlayer(src, ('⏳ TOO MANY FAILED ATTEMPTS\nYou are on a cooldown for %s. Please try again later.'):format(waitStr))
+        return { ok = false, err = ('Too many failed attempts. Try again in %s.'):format(waitStr) }
     end
 
     local account = MySQL.single.await('SELECT * FROM ez_accounts WHERE username = ? LIMIT 1', { username })
     if not account then
-        recordFailedLogin(limitKey)
-        EzAuth_LogEvent(nil, username, 'login_fail', ids, 'Unknown username')
-        return { ok = false, err = 'Invalid username or password.' }
+        local lockedFor, remaining = recordFailedAttempt(limitKey, Config.MaxLoginAttempts, Config.LoginLockoutSeconds)
+        EzAuth_LogEvent(nil, username, lockedFor > 0 and 'login_lockout' or 'login_fail', ids, lockedFor > 0 and 'Locked out (30 min) after max failed logins' or 'Unknown username')
+        if lockedFor > 0 then
+            local waitStr = formatCooldown(lockedFor)
+            DropPlayer(src, ('⏳ TOO MANY FAILED ATTEMPTS\nYou are on a cooldown for %s. Please try again later.'):format(waitStr))
+            return { ok = false, err = ('Too many failed attempts. Locked for %s.'):format(waitStr) }
+        end
+        return { ok = false, err = ('Invalid username or password. %d attempt(s) remaining.'):format(remaining) }
     end
 
     local isBypassed = getBypassStatus(src, ids, account)
@@ -865,12 +924,14 @@ lib.callback.register('ez_auth:server:login', function(src, data)
     end
 
     if not verifyPassword(password, account.password_hash) then
-        local lockedFor = recordFailedLogin(limitKey)
-        EzAuth_LogEvent(account.id, account.username, 'login_fail', ids, 'Wrong password')
+        local lockedFor, remaining = recordFailedAttempt(limitKey, Config.MaxLoginAttempts, Config.LoginLockoutSeconds)
+        EzAuth_LogEvent(account.id, account.username, lockedFor > 0 and 'login_lockout' or 'login_fail', ids, lockedFor > 0 and 'Locked out after max wrong passwords' or 'Wrong password')
         if lockedFor > 0 then
-            return { ok = false, err = ('Too many wrong passwords. Locked for %d seconds.'):format(lockedFor) }
+            local waitStr = formatCooldown(lockedFor)
+            DropPlayer(src, ('⏳ TOO MANY FAILED ATTEMPTS\nYou are on a cooldown for %s. Please try again later.'):format(waitStr))
+            return { ok = false, err = ('Too many wrong passwords. Locked for %s.'):format(waitStr) }
         end
-        return { ok = false, err = 'Invalid username or password.' }
+        return { ok = false, err = ('Invalid username or password. %d attempt(s) remaining.'):format(remaining) }
     end
 
     clearFailedLogins(limitKey)
@@ -905,9 +966,16 @@ lib.callback.register('ez_auth:server:requestPasswordReset', function(src, email
     end
 
     local ids = extractIdentifiers(src)
+    local limitKey = getRateLimitKey(src, ids)
+    local allowed, waitSec = checkRateLimit(limitKey)
+    if not allowed then
+        local waitStr = formatCooldown(waitSec)
+        return { ok = false, err = ('Too many failed attempts. Try again in %s.'):format(waitStr) }
+    end
+
     local account = MySQL.single.await('SELECT * FROM ez_accounts WHERE email = ? LIMIT 1', { email })
     if not account then
-        return { ok = true, maskedEmail = maskEmail(email) }
+        return { ok = false, err = 'No account found with that Gmail address.' }
     end
 
     local isBypassed = getBypassStatus(src, ids, account)
@@ -941,9 +1009,24 @@ lib.callback.register('ez_auth:server:confirmPasswordReset', function(src, data)
         return { ok = false, err = ('Password must be at least %d characters.'):format(Config.MinPasswordLength) }
     end
 
+    local ids = extractIdentifiers(src)
+    local limitKey = getRateLimitKey(src, ids)
+    local allowed, waitSec = checkRateLimit(limitKey)
+    if not allowed then
+        local waitStr = formatCooldown(waitSec)
+        DropPlayer(src, ('⏳ TOO MANY FAILED ATTEMPTS\nYou are on a cooldown for %s. Please try again later.'):format(waitStr))
+        return { ok = false, err = ('Too many failed attempts. Try again in %s.'):format(waitStr) }
+    end
+
     local account = MySQL.single.await('SELECT * FROM ez_accounts WHERE email = ? LIMIT 1', { email })
     if not account then
-        return { ok = false, err = 'Invalid code or email.' }
+        local lockedFor, remaining = recordFailedAttempt(limitKey, Config.MaxResetAttempts, Config.ResetLockoutSeconds)
+        if lockedFor > 0 then
+            local waitStr = formatCooldown(lockedFor)
+            DropPlayer(src, ('⏳ TOO MANY FAILED ATTEMPTS\nYou are on a cooldown for %s. Please try again later.'):format(waitStr))
+            return { ok = false, err = ('Too many failed attempts. Locked for %s.'):format(waitStr) }
+        end
+        return { ok = false, err = ('Invalid code or email. %d attempt(s) remaining.'):format(remaining) }
     end
 
     local otpRow = MySQL.single.await(
@@ -956,9 +1039,17 @@ lib.callback.register('ez_auth:server:confirmPasswordReset', function(src, data)
 
     if hashOtp(code, account.id) ~= otpRow.code_hash then
         MySQL.update.await('UPDATE ez_auth_otps SET attempts = attempts + 1 WHERE id = ?', { otpRow.id })
-        return { ok = false, err = 'Invalid reset code.' }
+        local lockedFor, remaining = recordFailedAttempt(limitKey, Config.MaxResetAttempts, Config.ResetLockoutSeconds)
+        EzAuth_LogEvent(account.id, account.username, lockedFor > 0 and 'reset_lockout' or 'reset_fail', ids, lockedFor > 0 and 'Locked out after max wrong reset codes' or 'Wrong reset code')
+        if lockedFor > 0 then
+            local waitStr = formatCooldown(lockedFor)
+            DropPlayer(src, ('⏳ TOO MANY FAILED ATTEMPTS\nYou are on a cooldown for %s. Please try again later.'):format(waitStr))
+            return { ok = false, err = ('Too many wrong reset codes. Locked for %s.'):format(waitStr) }
+        end
+        return { ok = false, err = ('Invalid reset code. %d attempt(s) remaining.'):format(remaining) }
     end
 
+    clearFailedLogins(limitKey)
     local pwHash = hashPassword(newPassword)
     MySQL.query.await('DELETE FROM ez_auth_otps WHERE account_id = ? AND purpose = "reset"', { account.id })
     MySQL.update.await('UPDATE ez_accounts SET password_hash = ? WHERE id = ?', { pwHash, account.id })

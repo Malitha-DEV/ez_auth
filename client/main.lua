@@ -5,8 +5,8 @@ local function stopAuthCam()
     if authCam and DoesCamExist(authCam) then
         SetCamActive(authCam, false)
         DestroyCam(authCam, true)
-        RenderScriptCams(false, true, 600, true, true)
     end
+    RenderScriptCams(false, false, 0, true, true)
     authCam = nil
     SetTimecycleModifier('default')
     SetTimecycleModifierStrength(0.0)
@@ -108,8 +108,10 @@ local function closeAuthAndOpenMultichar()
     SetNuiFocus(false, false)
     SendNUIMessage({ action = 'close' })
     stopAuthCam()
+    local ped = PlayerPedId()
+    SetEntityVisible(ped, true, false)
     DisplayRadar(true)
-    Wait(150)
+    Wait(250)
     triggerMulticharacter()
 end
 

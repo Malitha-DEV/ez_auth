@@ -333,30 +333,45 @@ html, body {
 /* 3D OTP Cubes */
 .otp-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 8px;
-    margin: 18px 0 18px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    margin: 18px 0 20px;
 }
 
 .otp-box {
-    height: 56px;
+    width: 100%;
+    min-width: 0;
+    height: 58px;
+    padding: 0;
     border-radius: 14px;
     border: 1px solid rgba(56, 189, 248, 0.3);
-    background: linear-gradient(160deg, rgba(15, 23, 42, 0.9), rgba(6, 10, 20, 0.95));
+    background: linear-gradient(160deg, rgba(15, 23, 42, 0.92), rgba(6, 10, 20, 0.96));
     color: #38bdf8;
+    caret-color: var(--accent);
     font-size: 24px;
     font-weight: 800;
+    line-height: 1;
     text-align: center;
     outline: none;
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    transition: transform 0.18s ease, border-color 0.2s, box-shadow 0.2s;
+    transition: transform 0.18s ease, border-color 0.2s, box-shadow 0.2s, background 0.2s;
     user-select: text;
+}
+
+.otp-box:hover {
+    border-color: rgba(56, 189, 248, 0.55);
 }
 
 .otp-box:focus {
     border-color: var(--accent);
+    background: linear-gradient(160deg, rgba(14, 165, 233, 0.16), rgba(6, 10, 20, 0.96));
     transform: translateY(-3px) scale(1.04);
     box-shadow: 0 12px 24px rgba(56, 189, 248, 0.28), 0 0 0 3px rgba(56, 189, 248, 0.18);
+}
+
+.otp-box:not(:placeholder-shown) {
+    border-color: rgba(56, 189, 248, 0.6);
 }
 
 /* 3D Glowing Primary Button */

@@ -26,12 +26,16 @@
     // NUI Helper
     // ========================
     async function post(endpoint, body = {}) {
-        const res = await fetch(`https://${resName}/${endpoint}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-        });
-        return res.json();
+        try {
+            const res = await fetch(`https://${resName}/${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            return await res.json();
+        } catch (err) {
+            return { ok: false, err: 'Could not reach server. Please try again.' };
+        }
     }
 
     function showAlert(msg, type = 'error') {
@@ -177,6 +181,9 @@
     // ========================
     const otpBoxes = Array.from(document.querySelectorAll('.otp-box'));
     otpBoxes.forEach((box, idx) => {
+        box.addEventListener('focus', () => {
+            box.select();
+        });
         box.addEventListener('input', () => {
             box.value = box.value.replace(/\D/g, '').slice(0, 1);
             if (box.value && idx < otpBoxes.length - 1) {
@@ -185,7 +192,12 @@
         });
         box.addEventListener('keydown', (e) => {
             if (e.key === 'Backspace' && !box.value && idx > 0) {
+                otpBoxes[idx - 1].value = '';
                 otpBoxes[idx - 1].focus();
+            } else if (e.key === 'ArrowLeft' && idx > 0) {
+                otpBoxes[idx - 1].focus();
+            } else if (e.key === 'ArrowRight' && idx < otpBoxes.length - 1) {
+                otpBoxes[idx + 1].focus();
             }
         });
         box.addEventListener('paste', (e) => {
@@ -228,14 +240,37 @@
     views.register.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearAlert();
+
+        const username = document.getElementById('reg-username').value.trim();
+        const email = document.getElementById('reg-email').value.trim().toLowerCase();
+        const password = document.getElementById('reg-password').value;
+        const confirmPassword = document.getElementById('reg-confirm').value;
+
+        if (!username) {
+            showAlert('Please enter a username.');
+            return;
+        }
+        if (!/^[^\s@]+@gmail\.com$/i.test(email)) {
+            showAlert('Please enter a valid @gmail.com email address.');
+            return;
+        }
+        if (password.length < 6) {
+            showAlert('Password must be at least 6 characters.');
+            return;
+        }
+        if (password !== confirmPassword) {
+            showAlert('Passwords do not match.');
+            return;
+        }
+
         const btn = document.getElementById('btn-register');
         setLoading(btn, true);
 
         const res = await post('register', {
-            username: document.getElementById('reg-username').value.trim(),
-            email: document.getElementById('reg-email').value.trim(),
-            password: document.getElementById('reg-password').value,
-            confirmPassword: document.getElementById('reg-confirm').value,
+            username,
+            email,
+            password,
+            confirmPassword,
         });
 
         setLoading(btn, false);
@@ -290,7 +325,11 @@
 
     document.getElementById('btn-save-email').addEventListener('click', async () => {
         clearAlert();
-        const newEmail = document.getElementById('new-email-input').value.trim();
+        const newEmail = document.getElementById('new-email-input').value.trim().toLowerCase();
+        if (!/^[^\s@]+@gmail\.com$/i.test(newEmail)) {
+            showAlert('Please enter a valid @gmail.com email address.');
+            return;
+        }
         const res = await post('changeEmail', { email: newEmail });
         if (!res.ok) {
             showAlert(res.err || 'Could not update Gmail.');
@@ -332,7 +371,11 @@
         e.preventDefault();
         clearAlert();
         const btn = document.getElementById('btn-reset');
-        const email = document.getElementById('reset-email').value.trim();
+        const email = document.getElementById('reset-email').value.trim().toLowerCase();
+        if (resetStep === 1 && !/^[^\s@]+@gmail\.com$/i.test(email)) {
+            showAlert('Please enter your registered @gmail.com address.');
+            return;
+        }
         setLoading(btn, true);
 
         if (resetStep === 1) {

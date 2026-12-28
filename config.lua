@@ -57,9 +57,11 @@ Config.OtpExpirySeconds = 600 -- 10 minutes
 Config.OtpResendCooldownSeconds = 60 -- 1 minute
 Config.MaxOtpAttempts = 5
 
--- Login rate limit / brute-force protection
+-- Login & Password Reset rate limit / brute-force protection
 Config.MaxLoginAttempts = 5
-Config.LoginLockoutSeconds = 300 -- 5 minutes
+Config.LoginLockoutSeconds = 1800 -- 30 minutes
+Config.MaxResetAttempts = 5
+Config.ResetLockoutSeconds = 1800 -- 30 minutes
 
 -- Forgot Password feature on Login screen
 Config.EnableForgotPassword = true
